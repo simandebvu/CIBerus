@@ -1,0 +1,27 @@
+{
+  "name": "ciberus",
+  "version": "0.1.0",
+  "description": "Terminal-native CI companion that reflects repo health as a living ASCII guardian.",
+  "type": "module",
+  "bin": {
+    "ciberus": "src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js",
+    "test": "node --test test/*.test.js",
+    "status": "node src/cli.js status",
+    "watch": "node src/cli.js watch",
+    "init": "node src/cli.js init"
+  },
+  "keywords": [
+    "cli",
+    "ci",
+    "devops",
+    "github-actions",
+    "ascii"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}
