@@ -3,6 +3,7 @@ import { render, Box, Text, useInput, useApp } from "ink";
 import { loadConfig, saveConfig, THEMES, type Theme } from "./config.js";
 import { collectMetrics } from "./metrics.js";
 import { computeState } from "./state.js";
+import { getCreatureArt, wrapInFrame } from "./render.js";
 import type { State } from "./state.js";
 import type { Metrics } from "./metrics.js";
 
@@ -21,6 +22,7 @@ function Dashboard({ cwd, interval: initialInterval }: DashboardProps) {
   const [interval, setInterval] = useState(initialInterval);
   const [isPaused, setIsPaused] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [animFrame, setAnimFrame] = useState(0);
 
   const update = () => {
     const config = loadConfig(cwd);
@@ -31,6 +33,7 @@ function Dashboard({ cwd, interval: initialInterval }: DashboardProps) {
     setUpdateCount((c) => c + 1);
     setLastUpdate(new Date());
     setCurrentTheme(config.theme);
+    setAnimFrame((f) => f + 1); // Advance animation frame
   };
 
   useEffect(() => {
@@ -52,13 +55,15 @@ function Dashboard({ cwd, interval: initialInterval }: DashboardProps) {
       setShowHelp(!showHelp);
     } else if (input === "t") {
       // Cycle through themes
-      const currentIndex = THEMES.indexOf(currentTheme);
+      const config = loadConfig(cwd);
+      const currentIndex = THEMES.indexOf(config.theme);
       const nextIndex = (currentIndex + 1) % THEMES.length;
       const nextTheme = THEMES[nextIndex];
       if (nextTheme) {
-        const config = loadConfig(cwd);
         saveConfig({ ...config, theme: nextTheme }, cwd);
         setCurrentTheme(nextTheme);
+        // Force refresh to show new theme
+        update();
       }
     } else if (input === "r") {
       // Manual refresh
@@ -91,7 +96,18 @@ function Dashboard({ cwd, interval: initialInterval }: DashboardProps) {
     critical: "redBright"
   };
 
-  const color = moodColors[state.mood] || "white";
+  // Pulsing effect for angry/critical moods
+  const getPulsingColor = (baseColor: string): string => {
+    if ((state.mood === "angry" || state.mood === "critical") && animFrame % 2 === 0) {
+      return baseColor === "red" ? "redBright" : baseColor === "redBright" ? "red" : baseColor;
+    }
+    if (state.mood === "worried" && animFrame % 3 === 0) {
+      return "magentaBright";
+    }
+    return baseColor;
+  };
+
+  const color = getPulsingColor(moodColors[state.mood] || "white");
 
   if (showHelp) {
     return (
@@ -143,6 +159,29 @@ function Dashboard({ cwd, interval: initialInterval }: DashboardProps) {
             {state.score}/100
           </Text>
         </Box>
+      </Box>
+
+      <Box flexDirection="column" marginBottom={1} alignItems="center">
+        {wrapInFrame(
+          getCreatureArt(currentTheme, state.stage, state.mood, animFrame),
+          state.stage,
+          currentTheme
+        ).map((line, i) => {
+          // Gradient effect: first few lines get brighter colors for mythic theme
+          let lineColor = color;
+          if (currentTheme === "mythic" && i < 3) {
+            if (color === "green") lineColor = "greenBright";
+            if (color === "red") lineColor = "redBright";
+            if (color === "yellow") lineColor = "yellowBright";
+            if (color === "cyan") lineColor = "cyanBright";
+            if (color === "magenta") lineColor = "magentaBright";
+          }
+          return (
+            <Text key={i} color={lineColor as any}>
+              {line}
+            </Text>
+          );
+        })}
       </Box>
 
       {metrics.ok && (

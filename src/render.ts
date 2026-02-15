@@ -32,271 +32,477 @@ function bold(text: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Mythic theme – Template Composition System
-// Body templates with {FACE}, {EARS}, {SNOUT}, {AURA} tokens swapped per mood
+// Animation System - Each creature has multiple frames
 // ---------------------------------------------------------------------------
 
-interface MoodParts {
-  eyes: string;
-  mouth: string;
-  aura: string;
-  flame: string;
-  snout: string;
+export interface CreatureFrame {
+  lines: string[];
+  colors?: ColorName[]; // Per-line color overrides
 }
 
-const MOOD_PARTS: Record<Mood, MoodParts> = {
+export interface AnimatedCreature {
+  frames: CreatureFrame[];
+  frameDelay?: number; // ms between frames (optional)
+}
+
+// ---------------------------------------------------------------------------
+// Mythic Theme - Beautiful detailed creatures with animations
+// ---------------------------------------------------------------------------
+
+// Eyes for different moods
+const EYES = {
   calm: {
-    eyes: "\u25D5\u203F\u25D5",      // ◕‿◕
-    mouth: "\u2500",                   // ─  (closed)
-    aura: "\u2727",                    // ✧
-    flame: " ",
-    snout: "\u1D16\u1D16",            // ᴖᴖ
+    open: "◕‿◕",
+    half: "◔‿◔",
+    closed: "─‿─"
   },
   alert: {
-    eyes: "\u25D5_\u25D5",            // ◕_◕
-    mouth: "\u2500",                   // ─
-    aura: "\u26A1",                    // ⚡
-    flame: " ",
-    snout: "\u1D16\u1D16",
+    open: "◕_◕",
+    half: "◔_◔",
+    closed: "─_─"
   },
   worried: {
-    eyes: "\u2022\u0300_\u2022\u0301", // •̀_•́
-    mouth: "\u2243",                   // ≃  (grimace)
-    aura: " ",
-    flame: " ",
-    snout: "\u1D16\u1D16",
+    open: "•́_•̀",
+    half: "·́_·̀",
+    closed: "─́_─̀"
   },
   angry: {
-    eyes: "\u25C9_\u25C9",            // ◉_◉
-    mouth: "\u2A37",                   // ⩷  (snarl)
-    aura: "\u2727",                    // ✧
-    flame: "\u28B0\u28BE\u28FF\u28F7\u28C6",  // ⢰⢾⣿⣷⣆  braille flames
-    snout: "\u1D16\u1D16",
+    open: "◉益◉",
+    half: "◉益◉",
+    closed: "◉益◉"
   },
   critical: {
-    eyes: "\u2716_\u2716",            // ✖_✖
-    mouth: "~",
-    aura: " ",
-    flame: "\u28B0\u28BE\u28FF\u28F7\u28C6",
-    snout: "  ",
+    open: "✖_✖",
+    half: "✕_✕",
+    closed: "✖_✖"
   }
 };
 
-// --- Stage 1: Pup (~8 lines, ~25 wide) ---
-const PUP_BODY = [
-  "       {AURA}              ",
-  "      \u250C\u2500\u2500\u2500\u2500\u2500\u2510           ",
-  "     \u2588\u2580 {EYES} \u2580\u2588          ",
-  "     \u2588  {SNOUT}  \u2588          ",
-  "     \u2588\u2584 {MOUTH}  \u2584\u2588          ",
-  "      \u2588\u2588\u2588\u2588\u2588\u2588\u2588            ",
-  "      \u2588\u2592\u2588  \u2588\u2592\u2588            ",
-  "      \u2584\u2584    \u2584\u2584             "
+// Mythic Pup - Young guardian learning its duties
+const MYTHIC_PUP_FRAMES: CreatureFrame[] = [
+  {
+    lines: [
+      "        ✧                    ",
+      "      ╭─────╮               ",
+      "     █▀ {E} ▀█              ",
+      "     █  ᴖᴖ  █  ♪            ",
+      "     █▄ ─  ▄█               ",
+      "      ███████                ",
+      "      █▒█  █▒█   \\          ",
+      "      ▔▔    ▔▔    \\         "
+    ]
+  },
+  {
+    lines: [
+      "        ✧                    ",
+      "      ╭─────╮               ",
+      "     █▀ {E} ▀█              ",
+      "     █  ᴖᴖ  █               ",
+      "     █▄ ─  ▄█               ",
+      "      ███████                ",
+      "     \\  █▒█  █▒█            ",
+      "      \\ ▔▔    ▔▔            "
+    ]
+  },
+  {
+    lines: [
+      "        ✧                    ",
+      "      ╭─────╮               ",
+      "     █▀ {E} ▀█  ~           ",
+      "     █  ᴖᴖ  █               ",
+      "     █▄ ─  ▄█               ",
+      "      ███████                ",
+      "      █▒█  █▒█              ",
+      "      ▔▔    ▔▔              "
+    ]
+  }
 ];
 
-// --- Stage 2: Sentinel (~10 lines, ~35 wide) ---
-const SENTINEL_BODY = [
-  "     {AURA}          {AURA}         ",
-  "    \u250C\u2500\u2500\u2500\u2500\u2500\u2510    \u250C\u2500\u2500\u2500\u2500\u2500\u2510       ",
-  "   \u2588\u2580 {EYES} \u2580\u2588  \u2588\u2580 {EYES} \u2580\u2588      ",
-  "   \u2588  {SNOUT}  \u2588  \u2588  {SNOUT}  \u2588      ",
-  "   \u2588\u2584 {MOUTH}  \u2584\u2588  \u2588\u2584 {MOUTH}  \u2584\u2588      ",
-  "    \u2588\u2588\u2588\u2588\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2588\u2588\u2588\u2588       ",
-  "      \u2588\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2588         ",
-  "      \u2588\u2592\u2588\u2592\u2592\u2592\u2592\u2592\u2592\u2588\u2592\u2588         ",
-  "      \u2588\u2592\u2588      \u2588\u2592\u2588         ",
-  "      \u2584\u2584        \u2584\u2584          "
+// Mythic Sentinel - Two-headed watchful guardian
+const MYTHIC_SENTINEL_FRAMES: CreatureFrame[] = [
+  {
+    lines: [
+      "     ✧          ✧            ",
+      "   ╭─────╮  ╭─────╮         ",
+      "  █▀ {E1} ▀██▀ {E2} ▀█        ",
+      "  █  ᴖᴖ  ██  ᴖᴖ  █         ",
+      "  █▄ ─  ▄██▄ ─  ▄█         ",
+      "   ████▓▓▓▓▓▓▓████          ",
+      "     █▓▓▓▓▓▓▓▓▓█            ",
+      "     █▒█▒▒▒▒▒█▒█            ",
+      "     █▒█      █▒█           ",
+      "     ▔▔        ▔▔           "
+    ]
+  },
+  {
+    lines: [
+      "     ⚡          ✧            ",
+      "   ╭─────╮  ╭─────╮         ",
+      "  █▀ {E1} ▀██▀ {E2} ▀█        ",
+      "  █  ᴖᴖ  ██  ᴖᴖ  █         ",
+      "  █▄ ─  ▄██▄ ─  ▄█         ",
+      "   ████▓▓▓▓▓▓▓████          ",
+      "     █▓▓▓▓▓▓▓▓▓█            ",
+      "     █▒█▒▒▒▒▒█▒█            ",
+      "     █▒█      █▒█           ",
+      "     ▔▔        ▔▔           "
+    ]
+  }
 ];
 
-// --- Stage 3: Gatekeeper (~12 lines, ~42 wide) ---
-const GATEKEEPER_BODY = [
-  "    {AURA}        {AURA}        {AURA}          ",
-  "   \u250C\u2500\u2500\u2500\u2500\u2510  \u250C\u2500\u2500\u2500\u2500\u2500\u2510  \u250C\u2500\u2500\u2500\u2500\u2510        ",
-  "  \u2588\u2580 {EYES} \u2580\u2588\u2580 {EYES} \u2580\u2588\u2580 {EYES} \u2580\u2588       ",
-  "  \u2588  {SNOUT}  \u2588  {SNOUT}  \u2588  {SNOUT}  \u2588       ",
-  "  \u2588\u2584 {MOUTH}  \u2584\u2588\u2584 {MOUTH}  \u2584\u2588\u2584 {MOUTH}  \u2584\u2588       ",
-  "   \u2588\u2588\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2588\u2588        ",
-  "     \u2588\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2588          ",
-  "     \u2588\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2588          ",
-  "     \u2588\u2592\u2588\u2592\u2592\u2592\u2592\u2592\u2592\u2592\u2592\u2592\u2592\u2588\u2592\u2588          ",
-  "     \u2588\u2592\u2588    \u2588\u2588    \u2588\u2592\u2588          ",
-  "    \u2584\u2584\u2584    \u2584\u2584\u2584\u2584    \u2584\u2584\u2584          ",
-  "   \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550         "
+// Mythic Gatekeeper - Three-headed protector of the gates
+const MYTHIC_GATEKEEPER_FRAMES: CreatureFrame[] = [
+  {
+    lines: [
+      "   ✧       ⚡       ✧         ",
+      "  ╭────╮ ╭─────╮ ╭────╮    ",
+      " █▀{E1}▀█▀{E2}▀█▀{E3}▀█   ",
+      " █ ᴖᴖ █ ᴖᴖ █ ᴖᴖ █    ",
+      " █▄ ─ ▄█▄ ─ ▄█▄ ─ ▄█   ",
+      "  ██▓▓▓▓▓▓▓▓▓▓▓▓▓▓██     ",
+      "    █▓▓▓▓▓▓▓▓▓▓▓▓▓█       ",
+      "    █▓▓▓▓▓▓▓▓▓▓▓▓▓█       ",
+      "    █▒█▒▒▒▒▒▒▒▒█▒█        ",
+      "    █▒█   ██   █▒█        ",
+      "   ▔▔▔   ▔▔▔▔   ▔▔▔       ",
+      "  ══════════════════       "
+    ]
+  },
+  {
+    lines: [
+      "   ⚡       ✧       ⚡         ",
+      "  ╭────╮ ╭─────╮ ╭────╮    ",
+      " █▀{E1}▀█▀{E2}▀█▀{E3}▀█   ",
+      " █ ᴖᴖ █ ᴖᴖ █ ᴖᴖ █    ",
+      " █▄ ─ ▄█▄ ─ ▄█▄ ─ ▄█   ",
+      "  ██▓▓▓▓▓▓▓▓▓▓▓▓▓▓██     ",
+      "    █▓▓▓▓▓▓▓▓▓▓▓▓▓█       ",
+      "    █▓▓▓▓▓▓▓▓▓▓▓▓▓█       ",
+      "    █▒█▒▒▒▒▒▒▒▒█▒█        ",
+      "    █▒█   ██   █▒█        ",
+      "   ▔▔▔   ▔▔▔▔   ▔▔▔       ",
+      "  ══════════════════       "
+    ]
+  }
 ];
 
-// --- Stage 4: Infernal Guardian (~13 lines, ~48 wide) ---
-const INFERNAL_BODY = [
-  "     {FLAME}     {FLAME}     {FLAME}              ",
-  "    {AURA}        {AURA}        {AURA}             ",
-  "   \u250C\u2500\u2500\u2500\u2500\u2510  \u250C\u2500\u2500\u2500\u2500\u2500\u2510  \u250C\u2500\u2500\u2500\u2500\u2510           ",
-  "  \u2588\u259B {EYES} \u259C\u2588\u259B {EYES} \u259C\u2588\u259B {EYES} \u259C\u2588          ",
-  "  \u2588  {SNOUT}  \u2588  {SNOUT}  \u2588  {SNOUT}  \u2588          ",
-  "  \u2588\u2584 {MOUTH}  \u2584\u2588\u2584 {MOUTH}  \u2584\u2588\u2584 {MOUTH}  \u2584\u2588          ",
-  "   \u2588\u2588\u2593\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2593\u2588\u2588           ",
-  "     \u2588\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2588             ",
-  "     \u2588\u2593\u2593\u2593\u2593\u2588\u2588\u2588\u2588\u2588\u2588\u2593\u2593\u2593\u2593\u2588             ",
-  "     \u2588\u2593\u2593\u2588\u2592\u2592\u2592\u2592\u2592\u2592\u2592\u2592\u2588\u2593\u2593\u2588             ",
-  "     \u2588\u2592\u2588\u2592\u2592    \u2592\u2592\u2588\u2592\u2592\u2588\u2592\u2588             ",
-  "    \u2584\u2584\u2584\u2584      \u2584\u2584\u2584\u2584\u2584\u2584\u2584              ",
-  "  \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550            "
+// Mythic Infernal - Powerful three-headed beast with flames
+const MYTHIC_INFERNAL_FRAMES: CreatureFrame[] = [
+  {
+    lines: [
+      "    ⢰⢾⣿     ⣿⢷⡆     ⢰⣾⣿       ",
+      "   ✧       ⚡       ✧        ",
+      "  ╭────╮ ╭─────╮ ╭────╮   ",
+      " █▛{E1}▜█▛{E2}▜█▛{E3}▜█  ",
+      " █ ᴖᴖ █ ᴖᴖ █ ᴖᴖ █   ",
+      " █▄ ⩷ ▄█▄ ⩷ ▄█▄ ⩷ ▄█  ",
+      "  ██▓══════════════▓██    ",
+      "    █▓▓▓▓▓▓▓▓▓▓▓▓▓█      ",
+      "    █▓▓▓████████▓▓▓█      ",
+      "    █▓▓█▒▒▒▒▒▒▒▒█▓▓█      ",
+      "    █▒█▒▒   ▒▒▒█▒█▒█      ",
+      "   ▔▔▔▔     ▔▔▔▔▔▔▔       ",
+      " ═══════════════════════   "
+    ]
+  },
+  {
+    lines: [
+      "    ⣾⢷⡆     ⢰⣾⣿     ⣿⢾⡄       ",
+      "   ⚡       ✧       ⚡        ",
+      "  ╭────╮ ╭─────╮ ╭────╮   ",
+      " █▛{E1}▜█▛{E2}▜█▛{E3}▜█  ",
+      " █ ᴖᴖ █ ᴖᴖ █ ᴖᴖ █   ",
+      " █▄ ⩷ ▄█▄ ⩷ ▄█▄ ⩷ ▄█  ",
+      "  ██▓══════════════▓██    ",
+      "    █▓▓▓▓▓▓▓▓▓▓▓▓▓█      ",
+      "    █▓▓▓████████▓▓▓█      ",
+      "    █▓▓█▒▒▒▒▒▒▒▒█▓▓█      ",
+      "    █▒█▒▒   ▒▒▒█▒█▒█      ",
+      "   ▔▔▔▔     ▔▔▔▔▔▔▔       ",
+      " ═══════════════════════   "
+    ]
+  },
+  {
+    lines: [
+      "    ⢰⣾⣿     ⣿⢾⡄     ⢰⢾⣿       ",
+      "   ✧       ⚡       ✧        ",
+      "  ╭────╮ ╭─────╮ ╭────╮   ",
+      " █▛{E1}▜█▛{E2}▜█▛{E3}▜█  ",
+      " █ ᴖᴖ █ ᴖᴖ █ ᴖᴖ █   ",
+      " █▄ ⩷ ▄█▄ ⩷ ▄█▄ ⩷ ▄█  ",
+      "  ██▓══════════════▓██    ",
+      "    █▓▓▓▓▓▓▓▓▓▓▓▓▓█      ",
+      "    █▓▓▓████████▓▓▓█      ",
+      "    █▓▓█▒▒▒▒▒▒▒▒█▓▓█      ",
+      "    █▒█▒▒   ▒▒▒█▒█▒█      ",
+      "   ▔▔▔▔     ▔▔▔▔▔▔▔       ",
+      " ═══════════════════════   "
+    ]
+  }
 ];
 
-// --- Stage 5: Ascended Cerberus (~14 lines, ~52 wide) ---
-const ASCENDED_BODY = [
-  "               {AURA}                            ",
-  "   \u28E0\u28F4\u28FF\u28FF    {AURA}  {AURA}  {AURA}    \u28FF\u28FF\u28E6\u28C4              ",
-  "  \u28F8\u28FF\u28FF\u28FF  \u250C\u2500\u2500\u2500\u2510\u250C\u2500\u2500\u2500\u2500\u2500\u2510\u250C\u2500\u2500\u2500\u2510  \u28FF\u28FF\u28FF\u28C7             ",
-  "  \u28F8\u28FF\u28FF  \u2588\u259B {EYES} \u259C\u2588\u259B {EYES} \u259C\u2588\u259B {EYES} \u259C\u2588  \u28FF\u28FF\u28C7            ",
-  "  \u28F9\u28FF\u28FF  \u2588  {SNOUT}  \u2588  {SNOUT}  \u2588  {SNOUT}  \u2588  \u28FF\u28FF\u28CF            ",
-  "   \u28F9\u28FF  \u2588\u2584 {MOUTH}  \u2584\u2588\u2584 {MOUTH}  \u2584\u2588\u2584 {MOUTH}  \u2584\u2588  \u28FF\u28CF             ",
-  "    \u28B9   \u2588\u2588\u2593\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2593\u2588\u2588   \u28CF              ",
-  "  \u2591\u2591\u2591\u2591\u2591 \u2588\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2588 \u2591\u2591\u2591\u2591\u2591            ",
-  "  \u2591\u2591\u2591\u2591\u2591 \u2588\u2593\u2593\u2593\u2593\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2593\u2593\u2593\u2593\u2588 \u2591\u2591\u2591\u2591\u2591            ",
-  "  \u2591\u2591\u2591\u2591\u2591 \u2588\u2593\u2593\u2588\u2592\u2592\u2592\u2592\u2592\u2592\u2592\u2592\u2592\u2592\u2588\u2593\u2593\u2588 \u2591\u2591\u2591\u2591\u2591            ",
-  "  \u2591\u2591\u2591\u2591\u2591 \u2588\u2592\u2588\u2592\u2592   \u2592\u2592   \u2592\u2592\u2588\u2592\u2588 \u2591\u2591\u2591\u2591\u2591            ",
-  "  \u2591\u2591\u2591\u2591 \u2584\u2584\u2584\u2584     \u2584\u2584     \u2584\u2584\u2584\u2584 \u2591\u2591\u2591\u2591            ",
-  "  \u2591\u2591 \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 \u2591\u2591            ",
-  "     \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550               "
+// Mythic Ascended - Supreme three-headed guardian with divine aura
+const MYTHIC_ASCENDED_FRAMES: CreatureFrame[] = [
+  {
+    lines: [
+      "              ★              ",
+      "  ⢠⣴⣿   ✧   ⚡   ✧   ⣿⣦⡄  ",
+      " ⢸⣿⣿ ╭───╮╭────╮╭───╮ ⣿⣿⡇ ",
+      " ⢸⣿⣿█▛{E1}▜█▛{E2}▜█▛{E3}▜█⣿⣿⡇",
+      " ⢹⣿⣿█ᴖᴖ█ ᴖᴖ █ ᴖᴖ█⣿⣿⡏ ",
+      "  ⢹⣿█▄⩷▄█▄ ⩷ ▄█▄⩷▄█⣿⡏  ",
+      "   ⢻  ██▓═════════▓██  ⡟   ",
+      " ░░░░ █▓▓▓▓▓▓▓▓▓▓▓▓█ ░░░░ ",
+      " ░░░░ █▓▓▓████████▓▓█ ░░░░ ",
+      " ░░░░ █▓▓█▒▒▒▒▒▒▒▒█▓█ ░░░░ ",
+      " ░░░░ █▒█▒▒  ▒▒  ▒▒█▒█ ░░░░",
+      " ░░░ ▔▔▔▔    ▔▔    ▔▔▔▔░░░ ",
+      " ░░═══════════════════════░░",
+      "    ═══════════════════════ "
+    ]
+  },
+  {
+    lines: [
+      "              ⭐              ",
+      "  ⢠⣴⣿   ⚡   ✧   ⚡   ⣿⣦⡄  ",
+      " ⢸⣿⣿ ╭───╮╭────╮╭───╮ ⣿⣿⡇ ",
+      " ⢸⣿⣿█▛{E1}▜█▛{E2}▜█▛{E3}▜█⣿⣿⡇",
+      " ⢹⣿⣿█ᴖᴖ█ ᴖᴖ █ ᴖᴖ█⣿⣿⡏ ",
+      "  ⢹⣿█▄⩷▄█▄ ⩷ ▄█▄⩷▄█⣿⡏  ",
+      "   ⢻  ██▓═════════▓██  ⡟   ",
+      " ░░░░ █▓▓▓▓▓▓▓▓▓▓▓▓█ ░░░░ ",
+      " ░░░░ █▓▓▓████████▓▓█ ░░░░ ",
+      " ░░░░ █▓▓█▒▒▒▒▒▒▒▒█▓█ ░░░░ ",
+      " ░░░░ █▒█▒▒  ▒▒  ▒▒█▒█ ░░░░",
+      " ░░░ ▔▔▔▔    ▔▔    ▔▔▔▔░░░ ",
+      " ░░═══════════════════════░░",
+      "    ═══════════════════════ "
+    ]
+  }
 ];
 
-const MYTHIC_BODIES: Record<Stage, string[]> = {
-  "Pup": PUP_BODY,
-  "Sentinel": SENTINEL_BODY,
-  "Gatekeeper": GATEKEEPER_BODY,
-  "Infernal Guardian": INFERNAL_BODY,
-  "Ascended Cerberus": ASCENDED_BODY
+const MYTHIC_ANIMATIONS: Record<Stage, CreatureFrame[]> = {
+  "Pup": MYTHIC_PUP_FRAMES,
+  "Sentinel": MYTHIC_SENTINEL_FRAMES,
+  "Gatekeeper": MYTHIC_GATEKEEPER_FRAMES,
+  "Infernal Guardian": MYTHIC_INFERNAL_FRAMES,
+  "Ascended Cerberus": MYTHIC_ASCENDED_FRAMES
 };
 
-function composeMythicArt(stage: Stage, mood: Mood): string[] {
-  const body = MYTHIC_BODIES[stage] || MYTHIC_BODIES.Pup;
-  const parts = MOOD_PARTS[mood] || MOOD_PARTS.calm;
-  return body.map(line =>
+function getMythicCreature(stage: Stage, mood: Mood, frame: number): CreatureFrame {
+  const frames = MYTHIC_ANIMATIONS[stage] || MYTHIC_ANIMATIONS.Pup;
+  const selectedFrame = frames[frame % frames.length];
+  if (!selectedFrame) return { lines: ["[CIberus]"] };
+
+  const eyes = EYES[mood] || EYES.calm;
+  const eyeState = frame % 3 === 1 ? eyes.half : (frame % 6 === 5 ? eyes.closed : eyes.open);
+
+  const processedLines = selectedFrame.lines.map(line =>
     line
-      .replace(/\{EYES\}/g, parts.eyes)
-      .replace(/\{MOUTH\}/g, parts.mouth)
-      .replace(/\{SNOUT\}/g, parts.snout)
-      .replace(/\{AURA\}/g, parts.aura)
-      .replace(/\{FLAME\}/g, parts.flame)
+      .replace("{E}", eyeState)
+      .replace("{E1}", eyeState)
+      .replace("{E2}", eyeState)
+      .replace("{E3}", eyeState)
   );
+
+  const result: CreatureFrame = { lines: processedLines };
+  if (selectedFrame.colors) {
+    result.colors = selectedFrame.colors;
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------
-// Minimal theme – clean ASCII, slight polish
+// Minimal theme - clean elegant designs with subtle animations
 // ---------------------------------------------------------------------------
 
-interface ThemeArt {
-  _default: string[];
+const MINIMAL_PUP_FRAMES: CreatureFrame[] = [
+  {
+    lines: [
+      "    /\\_/\\     ",
+      "   ( {E} )    ",
+      "    > ^ <     ",
+      "    /| |\\     ",
+      "   (_| |_)    "
+    ]
+  },
+  {
+    lines: [
+      "    /\\_/\\     ",
+      "   ( {E} )    ",
+      "    > ^ <     ",
+      "   \\ /| |\\    ",
+      "    \\(_| |_)  "
+    ]
+  }
+];
+
+const MINIMAL_SENTINEL_FRAMES: CreatureFrame[] = [
+  {
+    lines: [
+      "   /\\_/\\  /\\_/\\   ",
+      "  ( {E1} )( {E2} )  ",
+      "   > ^ <  > ^ <   ",
+      "    \\|  \\/  |/    ",
+      "     |______|     "
+    ]
+  }
+];
+
+const MINIMAL_GATEKEEPER_FRAMES: CreatureFrame[] = [
+  {
+    lines: [
+      "  /\\_/\\  /\\_/\\  /\\_/\\  ",
+      " ( {E1} )( {E2} )( {E3} ) ",
+      "  > ^ <  > ^ <  > ^ <  ",
+      "   \\|   \\/   \\/   |/   ",
+      "    |______________|   ",
+      "    /|    ||    |\\     "
+    ]
+  }
+];
+
+const MINIMAL_INFERNAL_FRAMES: CreatureFrame[] = [
+  {
+    lines: [
+      "    ~  ~  ~  ~  ~     ",
+      "  /\\_/\\  /\\_/\\  /\\_/\\  ",
+      " ( {E1} )( {E2} )( {E3} ) ",
+      "  > ^ <  > ^ <  > ^ <  ",
+      "   \\\\    ||    //      ",
+      "    \\\\===||===//       ",
+      "     ============      "
+    ]
+  }
+];
+
+const MINIMAL_ASCENDED_FRAMES: CreatureFrame[] = [
+  {
+    lines: [
+      "       *   *   *       ",
+      "    ~  ~  ~  ~  ~  ~   ",
+      "  /\\_/\\  /\\_/\\  /\\_/\\  ",
+      " ( {E1} )( {E2} )( {E3} ) ",
+      "  > ^ <  > ^ <  > ^ <  ",
+      "   \\\\    ||    //      ",
+      "    \\\\===||===//       ",
+      "   ==================  "
+    ]
+  }
+];
+
+const MINIMAL_ANIMATIONS: Record<Stage, CreatureFrame[]> = {
+  "Pup": MINIMAL_PUP_FRAMES,
+  "Sentinel": MINIMAL_SENTINEL_FRAMES,
+  "Gatekeeper": MINIMAL_GATEKEEPER_FRAMES,
+  "Infernal Guardian": MINIMAL_INFERNAL_FRAMES,
+  "Ascended Cerberus": MINIMAL_ASCENDED_FRAMES
+};
+
+function eyesForMood(mood: Mood, frame: number): string {
+  const baseEyes = {
+    calm: "o.o",
+    alert: "o_o",
+    worried: "-_-",
+    angry: "O_O",
+    critical: "x_x"
+  };
+  const eye = baseEyes[mood] || "o.o";
+  // Blink effect
+  if (frame % 6 === 5) return eye.replace(/[ox.O]/gi, "-");
+  return eye;
 }
 
-const MINIMAL_ART: Record<Stage, ThemeArt> = {
-  "Pup": {
-    _default: [
-      "   /\\_/\\   ",
-      "  ( {eyes} )  ",
-      "   > ^ <   ",
-      "   /| |\\   ",
-      "  (_| |_)  "
-    ]
-  },
-  "Sentinel": {
-    _default: [
-      "  /\\_/\\  /\\_/\\  ",
-      " ( {e1} )( {e2} ) ",
-      "  > ^ <  > ^ <  ",
-      "   \\|  \\/  |/   ",
-      "    |______|    "
-    ]
-  },
-  "Gatekeeper": {
-    _default: [
-      " /\\_/\\  /\\_/\\  /\\_/\\ ",
-      "( {e1} )( {e2} )( {e3} )",
-      " > ^ <  > ^ <  > ^ < ",
-      "  \\|   \\/   \\/   |/  ",
-      "   |______________|  ",
-      "   /|    ||    |\\    "
-    ]
-  },
-  "Infernal Guardian": {
-    _default: [
-      "   ~  ~  ~  ~  ~    ",
-      " /\\_/\\  /\\_/\\  /\\_/\\ ",
-      "( {e1} )( {e2} )( {e3} )",
-      " > ^ <  > ^ <  > ^ < ",
-      "  \\\\    ||    //     ",
-      "   \\\\===||===//      ",
-      "    ============     "
-    ]
-  },
-  "Ascended Cerberus": {
-    _default: [
-      "      *   *   *      ",
-      "   ~  ~  ~  ~  ~  ~  ",
-      " /\\_/\\  /\\_/\\  /\\_/\\ ",
-      "( {e1} )( {e2} )( {e3} )",
-      " > ^ <  > ^ <  > ^ < ",
-      "  \\\\    ||    //     ",
-      "   \\\\===||===//      ",
-      "  ==================  "
-    ]
-  }
-};
+function getMinimalCreature(stage: Stage, mood: Mood, frame: number): CreatureFrame {
+  const frames = MINIMAL_ANIMATIONS[stage] || MINIMAL_ANIMATIONS.Pup;
+  const selectedFrame = frames[frame % frames.length];
+  if (!selectedFrame) return { lines: ["[CIberus]"] };
+
+  const eyes = eyesForMood(mood, frame);
+
+  const processedLines = selectedFrame.lines.map(line =>
+    line
+      .replace("{E}", eyes)
+      .replace("{E1}", eyes)
+      .replace("{E2}", eyes)
+      .replace("{E3}", eyes)
+  );
+
+  return { lines: processedLines };
+}
 
 // ---------------------------------------------------------------------------
-// Corporate theme – status-indicator style
+// Corporate theme - professional status indicators
 // ---------------------------------------------------------------------------
 
-const CORPORATE_ART: Record<Stage, ThemeArt> = {
-  "Pup": {
-    _default: [
-      "  \u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
-      "  \u2502   [{icon}]   \u2502",
-      "  \u2502   CIberus    \u2502",
-      "  \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518"
+function iconForMood(mood: Mood, frame: number): string {
+  const icons = {
+    calm: ["✓✓", "✓✓"],
+    alert: ["!!", "!!"],
+    worried: ["??", "??"],
+    angry: ["XX", "XX"],
+    critical: ["--", "──"]
+  };
+  const iconFrames = icons[mood] || icons.calm;
+  const icon = iconFrames[frame % iconFrames.length];
+  return icon || "OK";
+}
+
+function getCorporateCreature(stage: Stage, mood: Mood, frame: number): CreatureFrame {
+  const icon = iconForMood(mood, frame);
+
+  const templates: Record<Stage, string[]> = {
+    "Pup": [
+      "  ┌─────────────┐",
+      "  │   [{icon}]   │",
+      "  │   CIberus    │",
+      "  └─────────────┘"
+    ],
+    "Sentinel": [
+      "  ┌──────────────────┐",
+      "  │  [{i1}] [{i2}]   │",
+      "  │     CIberus       │",
+      "  └──────────────────┘"
+    ],
+    "Gatekeeper": [
+      "  ┌─────────────────────────┐",
+      "  │  [{i1}] [{i2}] [{i3}]   │",
+      "  │        CIberus           │",
+      "  └─────────────────────────┘"
+    ],
+    "Infernal Guardian": [
+      "  ╔═════════════════════════╗",
+      "  ║  [{i1}] [{i2}] [{i3}]   ║",
+      "  ║      CIberus v2         ║",
+      "  ║     ELEVATED MODE       ║",
+      "  ╚═════════════════════════╝"
+    ],
+    "Ascended Cerberus": [
+      "  ╔═══════════════════════════╗",
+      "  ║ ★ [{i1}] [{i2}] [{i3}] ★ ║",
+      "  ║       CIberus PRIME       ║",
+      "  ║      ALL GATES SECURE     ║",
+      "  ╚═══════════════════════════╝"
     ]
-  },
-  "Sentinel": {
-    _default: [
-      "  \u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
-      "  \u2502  [{i1}] [{i2}]   \u2502",
-      "  \u2502     CIberus       \u2502",
-      "  \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518"
-    ]
-  },
-  "Gatekeeper": {
-    _default: [
-      "  \u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
-      "  \u2502  [{i1}] [{i2}] [{i3}]   \u2502",
-      "  \u2502        CIberus           \u2502",
-      "  \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518"
-    ]
-  },
-  "Infernal Guardian": {
-    _default: [
-      "  \u2554\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2557",
-      "  \u2551  [{i1}] [{i2}] [{i3}]   \u2551",
-      "  \u2551      CIberus v2         \u2551",
-      "  \u2551     ELEVATED MODE       \u2551",
-      "  \u255A\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255D"
-    ]
-  },
-  "Ascended Cerberus": {
-    _default: [
-      "  \u2554\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2557",
-      "  \u2551 \u2605 [{i1}] [{i2}] [{i3}] \u2605 \u2551",
-      "  \u2551       CIberus PRIME       \u2551",
-      "  \u2551      ALL GATES SECURE     \u2551",
-      "  \u255A\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255D"
-    ]
-  }
-};
+  };
+
+  const template = templates[stage] || templates.Pup;
+  const processedLines = template.map(line =>
+    line
+      .replace("{icon}", icon)
+      .replace("{i1}", icon)
+      .replace("{i2}", icon)
+      .replace("{i3}", icon)
+  );
+
+  return { lines: processedLines };
+}
 
 // ---------------------------------------------------------------------------
-// Chaos theme – procedurally corrupt mythic art with seeded PRNG
+// Chaos theme - glitchy corrupted versions
 // ---------------------------------------------------------------------------
 
 function seededRandom(seed: number): () => number {
-  // Simple mulberry32 PRNG for deterministic output
   let t = (seed | 0) + 0x6D2B79F5;
   return function () {
     t = Math.imul(t ^ (t >>> 15), t | 1);
@@ -305,7 +511,7 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-const GLITCH_CHARS = "\u28FF\u28F7\u28BE\u28B0\u28C6\u28E0\u28F4\u2593\u2592\u2591\u2588\u254B\u2573\u2501\u2503";
+const GLITCH_CHARS = "⣿⣷⢾⢰⣆⡀⡄⓿▓▒░█╋╳═║";
 
 function corruptLine(line: string, rng: () => number, intensity: number): string {
   const chars = [...line];
@@ -321,10 +527,8 @@ function corruptLine(line: string, rng: () => number, intensity: number): string
   return chars.join("");
 }
 
-function getChaosArt(stage: Stage, mood: Mood): string[] {
-  // Get the mythic art as a base
-  const base = composeMythicArt(stage, mood);
-  // Intensity scales with mood severity
+function getChaosCreature(stage: Stage, mood: Mood, frame: number): CreatureFrame {
+  const base = getMythicCreature(stage, mood, frame);
   const intensityMap: Record<Mood, number> = {
     calm: 0.05,
     alert: 0.1,
@@ -333,80 +537,113 @@ function getChaosArt(stage: Stage, mood: Mood): string[] {
     critical: 0.45
   };
   const intensity = intensityMap[mood] || 0.05;
-  // Seed from stage + mood so watch mode stays stable
-  let seed = 0;
+
+  let seed = frame;
   for (const ch of stage + mood) seed = ((seed << 5) - seed + ch.charCodeAt(0)) | 0;
   const rng = seededRandom(seed);
 
-  const corrupted = base.map(line => corruptLine(line, rng, intensity));
+  const corrupted = base.lines.map(line => corruptLine(line, rng, intensity));
 
-  // Add border corruption for angry/critical
   if (mood === "angry" || mood === "critical") {
-    const border = mood === "critical" ? "\u2573\u2573" : "\u2573";
-    return corrupted.map(line => border + line + border);
+    const border = mood === "critical" ? "╳╳" : "╳";
+    return {
+      lines: corrupted.map(line => border + line + border)
+    };
   }
-  return corrupted;
+
+  return { lines: corrupted };
 }
 
 // ---------------------------------------------------------------------------
-// Lookup helpers
+// Main API - Get creature art with animation support
 // ---------------------------------------------------------------------------
 
-function eyesForMood(mood: Mood): string {
-  if (mood === "calm") return "o.o";
-  if (mood === "alert") return "o_o";
-  if (mood === "worried") return "-_-";
-  if (mood === "angry") return "O_O";
-  return "x_x";
+export interface CreatureArtOptions {
+  theme: Theme;
+  stage: Stage;
+  mood: Mood;
+  frame?: number; // Animation frame index
+  withFrame?: boolean; // Add decorative frame around creature
 }
 
-function iconForMood(mood: Mood): string {
-  if (mood === "calm") return "OK";
-  if (mood === "alert") return "!!";
-  if (mood === "worried") return "??";
-  if (mood === "angry") return "XX";
-  return "--";
-}
+export function getCreatureArt(
+  theme: Theme,
+  stage: Stage,
+  mood: Mood,
+  frame: number = 0
+): string[] {
+  let creature: CreatureFrame;
 
-function getMythicArt(stage: Stage, mood: Mood): string[] {
-  return composeMythicArt(stage, mood);
-}
-
-function getMinimalArt(stage: Stage, mood: Mood): string[] {
-  const stageArt = MINIMAL_ART[stage];
-  if (!stageArt) return ["  [CIberus]  "];
-  const template = stageArt._default;
-  const eyes = eyesForMood(mood);
-  return template.map(line =>
-    line
-      .replace("{eyes}", eyes)
-      .replace("{e1}", eyes)
-      .replace("{e2}", eyes)
-      .replace("{e3}", eyes)
-  );
-}
-
-function getCorporateArt(stage: Stage, mood: Mood): string[] {
-  const stageArt = CORPORATE_ART[stage];
-  if (!stageArt) return ["  [CIberus]  "];
-  const template = stageArt._default;
-  const icon = iconForMood(mood);
-  return template.map(line =>
-    line
-      .replace("{icon}", icon)
-      .replace("{i1}", icon)
-      .replace("{i2}", icon)
-      .replace("{i3}", icon)
-  );
-}
-
-function getCreatureArt(theme: Theme, stage: Stage, mood: Mood): string[] {
   switch (theme) {
-    case "minimal": return getMinimalArt(stage, mood);
-    case "corporate": return getCorporateArt(stage, mood);
-    case "chaos": return getChaosArt(stage, mood);
-    default: return getMythicArt(stage, mood);
+    case "minimal":
+      creature = getMinimalCreature(stage, mood, frame);
+      break;
+    case "corporate":
+      creature = getCorporateCreature(stage, mood, frame);
+      break;
+    case "chaos":
+      creature = getChaosCreature(stage, mood, frame);
+      break;
+    default:
+      creature = getMythicCreature(stage, mood, frame);
   }
+
+  return creature.lines;
+}
+
+// For dashboard: get creature with frame support
+export function getCreatureFrame(
+  theme: Theme,
+  stage: Stage,
+  mood: Mood,
+  frame: number = 0
+): CreatureFrame {
+  switch (theme) {
+    case "minimal":
+      return getMinimalCreature(stage, mood, frame);
+    case "corporate":
+      return getCorporateCreature(stage, mood, frame);
+    case "chaos":
+      return getChaosCreature(stage, mood, frame);
+    default:
+      return getMythicCreature(stage, mood, frame);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Decorative Box Frames
+// ---------------------------------------------------------------------------
+
+export function wrapInFrame(lines: string[], stage: Stage, theme: Theme): string[] {
+  const maxWidth = Math.max(...lines.map(l => l.length));
+  const stageLabel = stage;
+
+  if (theme === "corporate") {
+    return [
+      "╭" + "─".repeat(maxWidth + 2) + "╮",
+      "│ " + stageLabel.padEnd(maxWidth) + " │",
+      "├" + "─".repeat(maxWidth + 2) + "┤",
+      ...lines.map(l => "│ " + l.padEnd(maxWidth) + " │"),
+      "╰" + "─".repeat(maxWidth + 2) + "╯"
+    ];
+  }
+
+  if (theme === "chaos") {
+    return [
+      "╔" + "═".repeat(maxWidth + 2) + "╗",
+      "║ " + stageLabel.padEnd(maxWidth) + " ║",
+      "╠" + "═".repeat(maxWidth + 2) + "╣",
+      ...lines.map(l => "║ " + l.padEnd(maxWidth) + " ║"),
+      "╚" + "═".repeat(maxWidth + 2) + "╝"
+    ];
+  }
+
+  // Mythic and minimal use simple frame
+  return [
+    "┌─ " + stageLabel + " " + "─".repeat(Math.max(0, maxWidth - stageLabel.length - 2)) + "┐",
+    ...lines.map(l => "│ " + l.padEnd(maxWidth) + " │"),
+    "└" + "─".repeat(maxWidth + 2) + "┘"
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -434,7 +671,7 @@ function moodColor(mood: Mood, theme: Theme): ColorName {
 function titleForTheme(theme: Theme): string {
   if (theme === "minimal") return "ciberus";
   if (theme === "corporate") return "CIBERUS STATUS REPORT";
-  if (theme === "chaos") return "C\u0337I\u0336b\u0337e\u0338r\u0335u\u0338s\u0337";
+  if (theme === "chaos") return "C̷I̶b̷e̸r̵u̸s̷";
   return "CIberus";
 }
 
@@ -445,7 +682,7 @@ function titleForTheme(theme: Theme): string {
 function scoreBar(score: number): string {
   const filled = Math.round(score / 5);
   const empty = 20 - filled;
-  const bar = "\u2588".repeat(filled) + "\u2591".repeat(empty);
+  const bar = "█".repeat(filled) + "░".repeat(empty);
   let barColor: ColorName = "green";
   if (score < 40) barColor = "red";
   else if (score < 70) barColor = "yellow";
@@ -459,7 +696,7 @@ function scoreBar(score: number): string {
 export function renderStatus(metrics: Metrics, state: State, config: Config = { ...{} as Config }): string {
   const theme = config.theme || "mythic";
   const color = moodColor(state.mood, theme);
-  const art = getCreatureArt(theme, state.stage, state.mood);
+  const art = getCreatureArt(theme, state.stage, state.mood, 0);
 
   const lines: string[] = [];
 
