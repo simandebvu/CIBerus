@@ -102,7 +102,9 @@ function getCoverage(repoRoot: string): number | null {
 }
 
 function getGithubCiStatus(cwd: string, branch: string): CIStatus {
-  const res = run("gh", ["run", "list", "--branch", branch, "--limit", "1", "--json", "status,conclusion,headBranch"], { cwd });
+  // Note: gh run list doesn't support --branch flag in older versions
+  // We fetch runs and filter by headBranch instead
+  const res = run("gh", ["run", "list", "--limit", "10", "--json", "status,conclusion,headBranch"], { cwd });
 
   if (!res.ok || !res.stdout) {
     return {
@@ -115,7 +117,10 @@ function getGithubCiStatus(cwd: string, branch: string): CIStatus {
 
   try {
     const runs = JSON.parse(res.stdout) as GitHubRun[];
-    const latest = Array.isArray(runs) ? runs[0] : null;
+    // Filter for current branch
+    const branchRuns = Array.isArray(runs) ? runs.filter(r => r.headBranch === branch) : [];
+    const latest = branchRuns[0];
+
     if (!latest) {
       return {
         provider: "github",
@@ -142,7 +147,9 @@ function getGithubCiStatus(cwd: string, branch: string): CIStatus {
 }
 
 function getGithubCiHistory(cwd: string, branch: string, limit = 20): CIHistory {
-  const res = run("gh", ["run", "list", "--branch", branch, "--limit", String(limit), "--json", "status,conclusion,name"], { cwd });
+  // Note: gh run list doesn't support --branch flag in older versions
+  // We fetch more runs and filter by headBranch instead
+  const res = run("gh", ["run", "list", "--limit", String(limit * 2), "--json", "status,conclusion,name,headBranch"], { cwd });
   if (!res.ok || !res.stdout) {
     return {
       available: false,
@@ -153,14 +160,17 @@ function getGithubCiHistory(cwd: string, branch: string, limit = 20): CIHistory 
   }
 
   try {
-    const runs = JSON.parse(res.stdout) as GitHubRun[];
-    const normalized = Array.isArray(runs)
-      ? runs.map((runItem) => ({
-          status: runItem.status || "unknown",
-          conclusion: runItem.conclusion || "unknown",
-          name: runItem.name || "workflow"
-        }))
+    const allRuns = JSON.parse(res.stdout) as GitHubRun[];
+    // Filter for current branch and limit
+    const runs = Array.isArray(allRuns)
+      ? allRuns.filter(r => r.headBranch === branch).slice(0, limit)
       : [];
+
+    const normalized = runs.map((runItem) => ({
+      status: runItem.status || "unknown",
+      conclusion: runItem.conclusion || "unknown",
+      name: runItem.name || "workflow"
+    }));
 
     const completed = normalized.filter((item) => item.conclusion !== "unknown" && item.conclusion !== "");
 
