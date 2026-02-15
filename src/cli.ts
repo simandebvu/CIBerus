@@ -21,7 +21,7 @@ Usage:
   ciberus feed
   ciberus evolve
   ciberus watch [--interval <sec>]
-  ciberus dashboard [--interval <sec>]     Interactive live dashboard (NEW!)
+  ciberus dashboard [--interval <sec>]     Interactive live dashboard with shortcuts!
   ciberus connect github
   ciberus copilot check
   ciberus copilot prompt
