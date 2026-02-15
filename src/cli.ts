@@ -2,16 +2,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { loadConfig, saveConfig, CONFIG_PATH, DEFAULT_CONFIG } from "./config.js";
+import { loadConfig, saveConfig, CONFIG_PATH, DEFAULT_CONFIG, type Theme } from "./config.js";
 import { collectMetrics } from "./metrics.js";
 import { computeState } from "./state.js";
 import { renderStatus } from "./render.js";
 import { run } from "./shell.js";
+import { startDashboard } from "./dashboard.js";
 
 const [command = "help", ...args] = process.argv.slice(2);
 const cwd = process.cwd();
 
-function printHelp() {
+function printHelp(): void {
   console.log(`CIberus - Guard your gates
 
 Usage:
@@ -20,6 +21,7 @@ Usage:
   ciberus feed
   ciberus evolve
   ciberus watch [--interval <sec>]
+  ciberus dashboard [--interval <sec>]     Interactive live dashboard (NEW!)
   ciberus connect github
   ciberus copilot check
   ciberus copilot prompt
@@ -30,7 +32,7 @@ Usage:
 `);
 }
 
-function getIntervalArg(defaultSec) {
+function getIntervalArg(defaultSec: number): number {
   const idx = args.indexOf("--interval");
   if (idx === -1 || !args[idx + 1]) {
     return defaultSec;
@@ -39,7 +41,7 @@ function getIntervalArg(defaultSec) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : defaultSec;
 }
 
-function runStatus() {
+function runStatus(): void {
   const config = loadConfig(cwd);
   const metrics = collectMetrics(config, cwd);
   const state = computeState(metrics, config);
@@ -47,19 +49,20 @@ function runStatus() {
   process.exitCode = state.score < 40 ? 1 : 0;
 }
 
-function hasFlag(flags, name) {
+function hasFlag(flags: string[], name: string): boolean {
   return flags.includes(name);
 }
 
-function valueForFlag(flags, name) {
+function valueForFlag(flags: string[], name: string): string | null {
   const idx = flags.indexOf(name);
-  if (idx === -1 || !flags[idx + 1]) {
+  if (idx === -1) {
     return null;
   }
-  return flags[idx + 1];
+  const value = flags[idx + 1];
+  return value ?? null;
 }
 
-function buildCopilotPrompt() {
+function buildCopilotPrompt(): string {
   const metrics = collectMetrics(loadConfig(cwd), cwd);
   if (!metrics.ok) {
     return [
@@ -81,12 +84,12 @@ function buildCopilotPrompt() {
   ].join("\n");
 }
 
-function runCopilotPrompt(mode, flags) {
+function runCopilotPrompt(mode: "run" | "chat", flags: string[]): void {
   const prompt = buildCopilotPrompt();
   const model = valueForFlag(flags, "--model");
   const allowAllTools = hasFlag(flags, "--allow-all-tools");
 
-  const baseArgs = [];
+  const baseArgs: string[] = [];
   if (model) {
     baseArgs.push("--model", model);
   }
@@ -141,6 +144,10 @@ if (command === "help" || command === "--help" || command === "-h") {
     console.log("\n---");
     runStatus();
   }, intervalSec * 1000);
+} else if (command === "dashboard") {
+  const config = loadConfig(cwd);
+  const intervalSec = getIntervalArg(config.watchIntervalSec);
+  startDashboard(cwd, intervalSec);
 } else if (command === "connect") {
   const provider = args[0];
   if (provider !== "github") {
@@ -174,7 +181,7 @@ if (command === "help" || command === "--help" || command === "-h") {
   if (action === "list") {
     console.log("mythic\nminimal\ncorporate\nchaos");
   } else if (action === "set") {
-    const theme = args[1];
+    const theme = args[1] as Theme;
     if (!["mythic", "minimal", "corporate", "chaos"].includes(theme)) {
       console.error("Theme must be one of: mythic, minimal, corporate, chaos");
       process.exit(1);

@@ -1,6 +1,14 @@
+import type { Metrics } from "./metrics.js";
+import type { State, Mood, Stage } from "./state.js";
+import type { Config, Theme } from "./config.js";
+
 const RESET = "\x1b[0m";
 const BOLD = "\x1b[1m";
-const COLOR = {
+
+type ColorName = "red" | "yellow" | "green" | "cyan" | "dim" | "magenta" | "white"
+  | "brightRed" | "brightYellow" | "brightGreen" | "brightCyan" | "brightMagenta";
+
+const COLOR: Record<ColorName, string> = {
   red: "\x1b[31m",
   yellow: "\x1b[33m",
   green: "\x1b[32m",
@@ -15,11 +23,11 @@ const COLOR = {
   brightMagenta: "\x1b[95m"
 };
 
-function colorize(text, color) {
+function colorize(text: string, color: ColorName): string {
   return `${COLOR[color] || ""}${text}${RESET}`;
 }
 
-function bold(text) {
+function bold(text: string): string {
   return `${BOLD}${text}${RESET}`;
 }
 
@@ -28,7 +36,15 @@ function bold(text) {
 // Body templates with {FACE}, {EARS}, {SNOUT}, {AURA} tokens swapped per mood
 // ---------------------------------------------------------------------------
 
-const MOOD_PARTS = {
+interface MoodParts {
+  eyes: string;
+  mouth: string;
+  aura: string;
+  flame: string;
+  snout: string;
+}
+
+const MOOD_PARTS: Record<Mood, MoodParts> = {
   calm: {
     eyes: "\u25D5\u203F\u25D5",      // ◕‿◕
     mouth: "\u2500",                   // ─  (closed)
@@ -143,15 +159,15 @@ const ASCENDED_BODY = [
   "     \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550               "
 ];
 
-const MYTHIC_BODIES = {
-  Pup: PUP_BODY,
-  Sentinel: SENTINEL_BODY,
-  Gatekeeper: GATEKEEPER_BODY,
+const MYTHIC_BODIES: Record<Stage, string[]> = {
+  "Pup": PUP_BODY,
+  "Sentinel": SENTINEL_BODY,
+  "Gatekeeper": GATEKEEPER_BODY,
   "Infernal Guardian": INFERNAL_BODY,
   "Ascended Cerberus": ASCENDED_BODY
 };
 
-function composeMythicArt(stage, mood) {
+function composeMythicArt(stage: Stage, mood: Mood): string[] {
   const body = MYTHIC_BODIES[stage] || MYTHIC_BODIES.Pup;
   const parts = MOOD_PARTS[mood] || MOOD_PARTS.calm;
   return body.map(line =>
@@ -168,8 +184,12 @@ function composeMythicArt(stage, mood) {
 // Minimal theme – clean ASCII, slight polish
 // ---------------------------------------------------------------------------
 
-const MINIMAL_ART = {
-  Pup: {
+interface ThemeArt {
+  _default: string[];
+}
+
+const MINIMAL_ART: Record<Stage, ThemeArt> = {
+  "Pup": {
     _default: [
       "   /\\_/\\   ",
       "  ( {eyes} )  ",
@@ -178,7 +198,7 @@ const MINIMAL_ART = {
       "  (_| |_)  "
     ]
   },
-  Sentinel: {
+  "Sentinel": {
     _default: [
       "  /\\_/\\  /\\_/\\  ",
       " ( {e1} )( {e2} ) ",
@@ -187,7 +207,7 @@ const MINIMAL_ART = {
       "    |______|    "
     ]
   },
-  Gatekeeper: {
+  "Gatekeeper": {
     _default: [
       " /\\_/\\  /\\_/\\  /\\_/\\ ",
       "( {e1} )( {e2} )( {e3} )",
@@ -226,8 +246,8 @@ const MINIMAL_ART = {
 // Corporate theme – status-indicator style
 // ---------------------------------------------------------------------------
 
-const CORPORATE_ART = {
-  Pup: {
+const CORPORATE_ART: Record<Stage, ThemeArt> = {
+  "Pup": {
     _default: [
       "  \u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
       "  \u2502   [{icon}]   \u2502",
@@ -235,7 +255,7 @@ const CORPORATE_ART = {
       "  \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518"
     ]
   },
-  Sentinel: {
+  "Sentinel": {
     _default: [
       "  \u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
       "  \u2502  [{i1}] [{i2}]   \u2502",
@@ -243,7 +263,7 @@ const CORPORATE_ART = {
       "  \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518"
     ]
   },
-  Gatekeeper: {
+  "Gatekeeper": {
     _default: [
       "  \u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
       "  \u2502  [{i1}] [{i2}] [{i3}]   \u2502",
@@ -275,7 +295,7 @@ const CORPORATE_ART = {
 // Chaos theme – procedurally corrupt mythic art with seeded PRNG
 // ---------------------------------------------------------------------------
 
-function seededRandom(seed) {
+function seededRandom(seed: number): () => number {
   // Simple mulberry32 PRNG for deterministic output
   let t = (seed | 0) + 0x6D2B79F5;
   return function () {
@@ -287,21 +307,31 @@ function seededRandom(seed) {
 
 const GLITCH_CHARS = "\u28FF\u28F7\u28BE\u28B0\u28C6\u28E0\u28F4\u2593\u2592\u2591\u2588\u254B\u2573\u2501\u2503";
 
-function corruptLine(line, rng, intensity) {
+function corruptLine(line: string, rng: () => number, intensity: number): string {
   const chars = [...line];
   for (let i = 0; i < chars.length; i++) {
-    if (rng() < intensity && chars[i] !== " ") {
-      chars[i] = GLITCH_CHARS[Math.floor(rng() * GLITCH_CHARS.length)];
+    const char = chars[i];
+    if (char && rng() < intensity && char !== " ") {
+      const glitchChar = GLITCH_CHARS[Math.floor(rng() * GLITCH_CHARS.length)];
+      if (glitchChar) {
+        chars[i] = glitchChar;
+      }
     }
   }
   return chars.join("");
 }
 
-function getChaosArt(stage, mood) {
+function getChaosArt(stage: Stage, mood: Mood): string[] {
   // Get the mythic art as a base
   const base = composeMythicArt(stage, mood);
   // Intensity scales with mood severity
-  const intensityMap = { calm: 0.05, alert: 0.1, worried: 0.18, angry: 0.3, critical: 0.45 };
+  const intensityMap: Record<Mood, number> = {
+    calm: 0.05,
+    alert: 0.1,
+    worried: 0.18,
+    angry: 0.3,
+    critical: 0.45
+  };
   const intensity = intensityMap[mood] || 0.05;
   // Seed from stage + mood so watch mode stays stable
   let seed = 0;
@@ -322,7 +352,7 @@ function getChaosArt(stage, mood) {
 // Lookup helpers
 // ---------------------------------------------------------------------------
 
-function eyesForMood(mood) {
+function eyesForMood(mood: Mood): string {
   if (mood === "calm") return "o.o";
   if (mood === "alert") return "o_o";
   if (mood === "worried") return "-_-";
@@ -330,7 +360,7 @@ function eyesForMood(mood) {
   return "x_x";
 }
 
-function iconForMood(mood) {
+function iconForMood(mood: Mood): string {
   if (mood === "calm") return "OK";
   if (mood === "alert") return "!!";
   if (mood === "worried") return "??";
@@ -338,11 +368,11 @@ function iconForMood(mood) {
   return "--";
 }
 
-function getMythicArt(stage, mood) {
+function getMythicArt(stage: Stage, mood: Mood): string[] {
   return composeMythicArt(stage, mood);
 }
 
-function getMinimalArt(stage, mood) {
+function getMinimalArt(stage: Stage, mood: Mood): string[] {
   const stageArt = MINIMAL_ART[stage];
   if (!stageArt) return ["  [CIberus]  "];
   const template = stageArt._default;
@@ -356,7 +386,7 @@ function getMinimalArt(stage, mood) {
   );
 }
 
-function getCorporateArt(stage, mood) {
+function getCorporateArt(stage: Stage, mood: Mood): string[] {
   const stageArt = CORPORATE_ART[stage];
   if (!stageArt) return ["  [CIberus]  "];
   const template = stageArt._default;
@@ -370,7 +400,7 @@ function getCorporateArt(stage, mood) {
   );
 }
 
-function getCreatureArt(theme, stage, mood) {
+function getCreatureArt(theme: Theme, stage: Stage, mood: Mood): string[] {
   switch (theme) {
     case "minimal": return getMinimalArt(stage, mood);
     case "corporate": return getCorporateArt(stage, mood);
@@ -383,7 +413,7 @@ function getCreatureArt(theme, stage, mood) {
 // Color scheme per theme
 // ---------------------------------------------------------------------------
 
-function moodColor(mood, theme) {
+function moodColor(mood: Mood, theme: Theme): ColorName {
   if (theme === "corporate") {
     if (mood === "calm") return "green";
     if (mood === "alert") return "yellow";
@@ -401,7 +431,7 @@ function moodColor(mood, theme) {
   return "red";
 }
 
-function titleForTheme(theme) {
+function titleForTheme(theme: Theme): string {
   if (theme === "minimal") return "ciberus";
   if (theme === "corporate") return "CIBERUS STATUS REPORT";
   if (theme === "chaos") return "C\u0337I\u0336b\u0337e\u0338r\u0335u\u0338s\u0337";
@@ -412,11 +442,11 @@ function titleForTheme(theme) {
 // Score bar
 // ---------------------------------------------------------------------------
 
-function scoreBar(score) {
+function scoreBar(score: number): string {
   const filled = Math.round(score / 5);
   const empty = 20 - filled;
   const bar = "\u2588".repeat(filled) + "\u2591".repeat(empty);
-  let barColor = "green";
+  let barColor: ColorName = "green";
   if (score < 40) barColor = "red";
   else if (score < 70) barColor = "yellow";
   return `  ${colorize(bar, barColor)} ${score}/100`;
@@ -426,12 +456,12 @@ function scoreBar(score) {
 // Main render
 // ---------------------------------------------------------------------------
 
-export function renderStatus(metrics, state, config = {}) {
+export function renderStatus(metrics: Metrics, state: State, config: Config = { ...{} as Config }): string {
   const theme = config.theme || "mythic";
   const color = moodColor(state.mood, theme);
   const art = getCreatureArt(theme, state.stage, state.mood);
 
-  const lines = [];
+  const lines: string[] = [];
 
   // Title
   lines.push("");
@@ -490,7 +520,7 @@ export function renderStatus(metrics, state, config = {}) {
   }
 
   lines.push("");
-  lines.push(colorize(`  Updated: ${metrics.timestamp || new Date().toISOString()}`, "dim"));
+  lines.push(colorize(`  Updated: ${metrics.ok ? metrics.timestamp : new Date().toISOString()}`, "dim"));
   lines.push("");
 
   return lines.join("\n");

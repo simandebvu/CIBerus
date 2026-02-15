@@ -1,23 +1,75 @@
+import type { Config } from "./config.js";
+import type { Metrics } from "./metrics.js";
+
+export type Mood = "calm" | "alert" | "worried" | "angry" | "critical";
+export type Stage = "Pup" | "Sentinel" | "Gatekeeper" | "Infernal Guardian" | "Ascended Cerberus";
+
+/**
+ * Branded type for health score (0-100).
+ * This ensures type safety by preventing raw numbers from being used as health scores.
+ * @example
+ * ```ts
+ * const score: HealthScore = createHealthScore(85);
+ * ```
+ */
+declare const __brand: unique symbol;
+type Brand<T, TBrand extends string> = T & { [__brand]: TBrand };
+export type HealthScore = Brand<number, "HealthScore">;
+
+/**
+ * Creates a validated HealthScore from a number.
+ * Automatically bounds the value between 0 and 100.
+ * @param value - The raw score value
+ * @returns A branded HealthScore guaranteed to be between 0-100
+ */
+export function createHealthScore(value: number): HealthScore {
+  const bounded = Math.max(0, Math.min(100, value));
+  return bounded as HealthScore;
+}
+
+export interface State {
+  readonly mood: Mood;
+  readonly message: string;
+  readonly stage: Stage;
+  readonly score: HealthScore;
+  readonly wins?: readonly string[];
+  readonly problems?: readonly string[];
+}
+
+// Using const assertion for stricter type checking
 const STAGES = {
   PUP: "Pup",
   SENTINEL: "Sentinel",
   GATEKEEPER: "Gatekeeper",
   INFERNAL: "Infernal Guardian",
   ASCENDED: "Ascended Cerberus"
-};
+} as const satisfies Record<string, Stage>;
 
-export function computeState(metrics, config) {
+/**
+ * Computes the repository health state based on collected metrics.
+ *
+ * This is the core scoring function that:
+ * - Evaluates CI status, coverage, documentation freshness
+ * - Calculates a health score (0-100)
+ * - Determines the guardian's evolution stage
+ * - Returns mood and actionable feedback
+ *
+ * @param metrics - Collected repository metrics from git, CI, and coverage
+ * @param config - User configuration including thresholds and goals
+ * @returns Computed state with score, stage, mood, wins, and problems
+ */
+export function computeState(metrics: Metrics, config: Config): State {
   if (!metrics.ok) {
     return {
       mood: "critical",
       message: metrics.reason,
-      stage: STAGES.PUP,
-      score: 0
+      stage: STAGES["PUP"],
+      score: createHealthScore(0)
     };
   }
 
-  const problems = [];
-  const wins = [];
+  const problems: string[] = [];
+  const wins: string[] = [];
   let score = 50;
 
   const ciFailed = metrics.ci.conclusion === "failure";
@@ -87,39 +139,43 @@ export function computeState(metrics, config) {
     score += 6;
   }
 
-  const bounded = Math.max(0, Math.min(100, score));
-  const stage = stageForScore(bounded, metrics, config);
+  const healthScore = createHealthScore(score);
+  const stage = stageForScore(healthScore, metrics, config);
 
   return {
-    mood: moodForScore(bounded, ciFailed),
+    mood: moodForScore(healthScore, ciFailed),
     stage,
-    score: bounded,
+    score: healthScore,
     wins,
     problems,
-    message: summaryForMood(moodForScore(bounded, ciFailed))
+    message: summaryForMood(moodForScore(healthScore, ciFailed))
   };
 }
 
-function stageForScore(score, metrics, config) {
+function stageForScore(score: number, metrics: Metrics, config: Config): Stage {
+  if (!metrics.ok) {
+    return STAGES["PUP"];
+  }
+
   const docsFresh = (metrics.docsCommitsStale ?? 9999) <= 40;
   const highCoverage = typeof metrics.coverage === "number" && metrics.coverage >= config.highCoverageGoal;
 
   if (score >= 90 && highCoverage && docsFresh) {
-    return STAGES.ASCENDED;
+    return STAGES["ASCENDED"];
   }
   if (score >= 75 && highCoverage) {
-    return STAGES.INFERNAL;
+    return STAGES["INFERNAL"];
   }
   if (score >= 60) {
-    return STAGES.GATEKEEPER;
+    return STAGES["GATEKEEPER"];
   }
   if (score >= 40) {
-    return STAGES.SENTINEL;
+    return STAGES["SENTINEL"];
   }
-  return STAGES.PUP;
+  return STAGES["PUP"];
 }
 
-function moodForScore(score, ciFailed) {
+function moodForScore(score: number, ciFailed: boolean): Mood {
   if (ciFailed) {
     return "angry";
   }
@@ -135,7 +191,7 @@ function moodForScore(score, ciFailed) {
   return "critical";
 }
 
-function summaryForMood(mood) {
+function summaryForMood(mood: Mood): string {
   if (mood === "calm") return "CIberus is calm. The gates are secure.";
   if (mood === "alert") return "One head is watching. Tighten quality signals.";
   if (mood === "worried") return "Two heads are growling. Health is slipping.";

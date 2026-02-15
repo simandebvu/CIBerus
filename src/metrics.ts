@@ -2,23 +2,77 @@ import fs from "node:fs";
 import path from "node:path";
 import { run } from "./shell.js";
 import { getCurrentBranch, getRepoRoot, getCommitsSinceFileTouched, fileExists } from "./git.js";
+import type { Config } from "./config.js";
 
-function parseCoverageSummary(repoRoot) {
+interface CoverageSummary {
+  total?: {
+    lines?: {
+      pct?: number;
+    };
+  };
+}
+
+interface GitHubRun {
+  status?: string;
+  conclusion?: string;
+  name?: string;
+  headBranch?: string;
+}
+
+export interface CIStatus {
+  provider: "github";
+  available: boolean;
+  status: string;
+  conclusion: string;
+}
+
+export interface CIHistory {
+  available: boolean;
+  runs: Array<{
+    status: string;
+    conclusion: string;
+    name: string;
+  }>;
+  streak: number;
+  flakyTransitions: number | null;
+}
+
+export interface SuccessMetrics {
+  ok: true;
+  repoRoot: string;
+  branch: string;
+  ci: CIStatus;
+  ciHistory: CIHistory;
+  coverage: number | null;
+  docsFile: string;
+  docsExists: boolean;
+  docsCommitsStale: number | null;
+  timestamp: string;
+}
+
+export interface FailureMetrics {
+  ok: false;
+  reason: string;
+}
+
+export type Metrics = SuccessMetrics | FailureMetrics;
+
+function parseCoverageSummary(repoRoot: string): number | null {
   const summaryPath = path.join(repoRoot, "coverage", "coverage-summary.json");
   if (!fs.existsSync(summaryPath)) {
     return null;
   }
 
   try {
-    const data = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
+    const data = JSON.parse(fs.readFileSync(summaryPath, "utf8")) as CoverageSummary;
     const pct = data?.total?.lines?.pct;
-    return Number.isFinite(pct) ? pct : null;
+    return Number.isFinite(pct) ? pct! : null;
   } catch {
     return null;
   }
 }
 
-function parseLcov(repoRoot) {
+function parseLcov(repoRoot: string): number | null {
   const lcovPath = path.join(repoRoot, "coverage", "lcov.info");
   if (!fs.existsSync(lcovPath)) {
     return null;
@@ -43,11 +97,11 @@ function parseLcov(repoRoot) {
   return Number(((hit / found) * 100).toFixed(2));
 }
 
-function getCoverage(repoRoot) {
+function getCoverage(repoRoot: string): number | null {
   return parseCoverageSummary(repoRoot) ?? parseLcov(repoRoot);
 }
 
-function getGithubCiStatus(cwd, branch) {
+function getGithubCiStatus(cwd: string, branch: string): CIStatus {
   const res = run("gh", ["run", "list", "--branch", branch, "--limit", "1", "--json", "status,conclusion,headBranch"], { cwd });
 
   if (!res.ok || !res.stdout) {
@@ -60,7 +114,7 @@ function getGithubCiStatus(cwd, branch) {
   }
 
   try {
-    const runs = JSON.parse(res.stdout);
+    const runs = JSON.parse(res.stdout) as GitHubRun[];
     const latest = Array.isArray(runs) ? runs[0] : null;
     if (!latest) {
       return {
@@ -87,7 +141,7 @@ function getGithubCiStatus(cwd, branch) {
   }
 }
 
-function getGithubCiHistory(cwd, branch, limit = 20) {
+function getGithubCiHistory(cwd: string, branch: string, limit = 20): CIHistory {
   const res = run("gh", ["run", "list", "--branch", branch, "--limit", String(limit), "--json", "status,conclusion,name"], { cwd });
   if (!res.ok || !res.stdout) {
     return {
@@ -99,7 +153,7 @@ function getGithubCiHistory(cwd, branch, limit = 20) {
   }
 
   try {
-    const runs = JSON.parse(res.stdout);
+    const runs = JSON.parse(res.stdout) as GitHubRun[];
     const normalized = Array.isArray(runs)
       ? runs.map((runItem) => ({
           status: runItem.status || "unknown",
@@ -147,7 +201,7 @@ function getGithubCiHistory(cwd, branch, limit = 20) {
   }
 }
 
-export function collectMetrics(config, cwd = process.cwd()) {
+export function collectMetrics(config: Config, cwd = process.cwd()): Metrics {
   const repoRoot = getRepoRoot(cwd);
   if (!repoRoot) {
     return {

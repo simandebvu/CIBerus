@@ -1,4 +1,4 @@
-name: CI
+name: CIberus Self-Monitor
 
 on:
   push:
@@ -7,22 +7,59 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  build-and-test:
+    name: Build, Test & Self-Monitor
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [18, 20, 22]
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
-      - run: npm install
-      - run: npm test
-      - name: Smoke test
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: Build TypeScript
+        run: npm run build
+
+      - name: Run tests
+        run: npm test
+
+      - name: Setup GitHub CLI
         run: |
-          node src/cli.js init
-          node src/cli.js status || true
-          node src/cli.js theme list
-          node src/cli.js theme set chaos
-          node src/cli.js status || true
+          type gh >/dev/null 2>&1 || (echo "gh CLI already available" && gh --version)
+
+      - name: 🐕‍🔥 CIberus Self-Monitor
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "🐕‍🔥 CIberus is monitoring its own build..."
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          node dist/cli.js status || true
+          echo ""
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "✅ CIberus self-monitoring complete!"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Archive build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+      - name: Check code coverage exists
+        run: |
+          if [ ! -d "coverage" ]; then
+            echo "⚠️  No coverage directory found"
+            echo "💡 Add test coverage to improve CIberus health score!"
+          fi

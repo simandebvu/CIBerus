@@ -6,7 +6,7 @@ import os from "node:os";
 import { loadConfig, saveConfig, DEFAULT_CONFIG } from "../src/config.js";
 
 describe("config", () => {
-  let tmpDir;
+  let tmpDir: string;
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "ciberus-test-"));
@@ -22,7 +22,7 @@ describe("config", () => {
   });
 
   it("saves and loads config", () => {
-    const custom = { ...DEFAULT_CONFIG, theme: "chaos", watchIntervalSec: 10 };
+    const custom = { ...DEFAULT_CONFIG, theme: "chaos" as const, watchIntervalSec: 10 };
     saveConfig(custom, tmpDir);
     const loaded = loadConfig(tmpDir);
     assert.equal(loaded.theme, "chaos");

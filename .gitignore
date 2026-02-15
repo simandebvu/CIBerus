@@ -1,4 +1,9 @@
 node_modules/
+dist/
+dist-test/
+coverage/
+docs/
 .ciberus/
 .DS_Store
 npm-debug.log*
+*.log
