@@ -3,6 +3,15 @@
   "version": "0.1.0",
   "description": "Terminal-native CI companion that reflects repo health as a living ASCII guardian.",
   "type": "module",
+  "author": "Simbarashe Mandebvu",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/simandebvu/CIBerus.git"
+  },
+  "homepage": "https://github.com/simandebvu/CIBerus#readme",
+  "bugs": {
+    "url": "https://github.com/simandebvu/CIBerus/issues"
+  },
   "bin": {
     "ciberus": "dist/cli.js"
   },

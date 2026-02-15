@@ -69,9 +69,26 @@ A suffering three-headed guardian in your terminal gets attention.
 
 ## Install
 
+### From npm (Recommended)
+
 Node.js 18+ is required.
 
 ```bash
+npm install -g ciberus
+```
+
+Then run:
+
+```bash
+ciberus init
+ciberus dashboard
+```
+
+### From Source
+
+```bash
+git clone https://github.com/simandebvu/CIBerus.git
+cd CIBerus
 npm install
 npm run build
 npm link
